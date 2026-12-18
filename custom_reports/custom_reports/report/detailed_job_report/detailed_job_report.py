@@ -20,6 +20,20 @@ from erpnext.accounts.report.utils import convert_to_presentation_currency, get_
 from erpnext.accounts.utils import get_account_currency
 
 
+
+def as_list(value):
+	"""A multi-select filter as a list, whichever way it arrives: a list, a
+	JSON list, or one name as plain text. The app sends a single Account as
+	text, which parse_json refused ("unexpected content after document")."""
+	if value in (None, ""):
+		return []
+	if isinstance(value, (list, tuple)):
+		return [v for v in value if v]
+	text = cstr(value).strip()
+	if text.startswith("["):
+		return [v for v in frappe.parse_json(text) if v]
+	return [text]
+
 def execute(filters=None):
 	if not filters:
 		return [], []
@@ -34,7 +48,7 @@ def execute(filters=None):
 		account_details.setdefault(acc.name, acc)
 
 	if filters.get('party'):
-		filters.party = frappe.parse_json(filters.get("party"))
+		filters.party = as_list(filters.get("party"))
 
 	validate_filters(filters, account_details)
 
@@ -57,13 +71,13 @@ def validate_filters(filters, account_details):
 		frappe.throw(_("{0} and {1} are mandatory").format(frappe.bold(_("From Date")), frappe.bold(_("To Date"))))
 
 	if filters.get('account'):
-		filters.account = frappe.parse_json(filters.get('account'))
+		filters.account = as_list(filters.get('account'))
 		for account in filters.account:
 			if not account_details.get(account):
 				frappe.throw(_("Account {0} does not exists").format(account))
 
 	if (filters.get("account") and filters.get("group_by") == 'Group by Account'):
-		filters.account = frappe.parse_json(filters.get('account'))
+		filters.account = as_list(filters.get('account'))
 		for account in filters.account:
 			if account_details[account].is_group == 0:
 				frappe.throw(_("Can not filter based on Child Account, if grouped by Account"))
@@ -76,10 +90,10 @@ def validate_filters(filters, account_details):
 		frappe.throw(_("From Date must be before To Date"))
 
 	if filters.get('project'):
-		filters.project = frappe.parse_json(filters.get('project'))
+		filters.project = as_list(filters.get('project'))
 
 	if filters.get('cost_center'):
-		filters.cost_center = frappe.parse_json(filters.get('cost_center'))
+		filters.cost_center = as_list(filters.get('cost_center'))
 
 
 def validate_party(filters):
@@ -222,7 +236,7 @@ def get_gl_entries(filters, accounting_dimensions):
 		filters, as_dict=1)
 
 	if filters.get('presentation_currency'):
-		return convert_to_presentation_currency(gl_entries, currency_map, filters.get('company'))
+		return convert_to_presentation_currency(gl_entries, currency_map, filters)
 	else:
 		return gl_entries
 
