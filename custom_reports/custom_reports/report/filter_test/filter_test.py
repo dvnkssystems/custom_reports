@@ -10,6 +10,20 @@ from six import iteritems
 from erpnext.accounts.doctype.accounting_dimension.accounting_dimension import get_accounting_dimensions, get_dimension_with_children
 from collections import OrderedDict
 
+
+def as_list(value):
+	"""A multi-select filter as a list, whichever way it arrives: a list, a
+	JSON list, or one name as plain text. The app sends a single Account as
+	text, which parse_json refused ("unexpected content after document")."""
+	if value in (None, ""):
+		return []
+	if isinstance(value, (list, tuple)):
+		return [v for v in value if v]
+	text = cstr(value).strip()
+	if text.startswith("["):
+		return [v for v in frappe.parse_json(text) if v]
+	return [text]
+
 def execute(filters=None):
 	if not filters:
 		return [], []
@@ -24,7 +38,7 @@ def execute(filters=None):
 		account_details.setdefault(acc.name, acc)
 
 	if filters.get('party'):
-		filters.party = frappe.parse_json(filters.get("party"))
+		filters.party = as_list(filters.get("party"))
 
 	validate_filters(filters, account_details)
 
@@ -71,13 +85,13 @@ def validate_filters(filters, account_details):
 		frappe.throw(_("From Date must be before To Date"))
 
 	if filters.get('project'):
-		filters.project = frappe.parse_json(filters.get('project'))
+		filters.project = as_list(filters.get('project'))
 	
 	if filters.get('operations'):
-		filters.operations = frappe.parse_json(filters.get('operations'))
+		filters.operations = as_list(filters.get('operations'))
 
 	if filters.get('cost_center'):
-		filters.cost_center = frappe.parse_json(filters.get('cost_center'))
+		filters.cost_center = as_list(filters.get('cost_center'))
 
 def validate_party(filters):
 	party_type, party = filters.get("party_type"), filters.get("party")
